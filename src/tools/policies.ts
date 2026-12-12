@@ -280,4 +280,115 @@ export function registerPolicyTools(server: McpServer, client: RosterClient) {
       return errorResult(err);
     }
   });
+
+  // --- File-Integrity-Monitoring (FIM) ---
+
+  server.tool(
+    "roster_add_fim_rule",
+    "Fügt einer Richtlinie eine File-Integrity-Monitoring-Regel hinzu: überwacht einen absoluten Pfad (Unix '/…', Windows 'C:\\…' oder Registry 'HKLM\\…') auf Änderungen (angelegt/geändert/gelöscht/Rechte). Dafür muss in der Richtlinie zusätzlich fim_interval_min über roster_set_policy_notifications/Security gesetzt sein, damit FIM überhaupt läuft.",
+    {
+      policy_id: z.string(),
+      path: z.string(),
+      recursive: z.boolean().optional(),
+      exclude: z.array(z.string()).optional().describe("Glob-Muster, die trotz Pfad-Treffer ignoriert werden"),
+      platforms: z.array(z.enum(["windows", "linux", "darwin"])).optional().describe("leer = alle Plattformen"),
+      alert: z.boolean().optional().describe("Standard true: Änderungen erzeugen einen Security-Vorfall"),
+    },
+    async ({ policy_id, path, recursive, exclude, platforms, alert }) => {
+      try {
+        return jsonResult(
+          await client.post(`/policies/${policy_id}/fim`, {
+            path,
+            recursive: recursive ?? false,
+            exclude: exclude ?? [],
+            platforms: platforms ?? [],
+            alert: alert ?? true,
+          }),
+        );
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.tool(
+    "roster_update_fim_rule",
+    "Ändert eine bestehende FIM-Regel (gleiche Felder wie beim Anlegen).",
+    {
+      rule_id: z.string(),
+      path: z.string(),
+      recursive: z.boolean().optional(),
+      exclude: z.array(z.string()).optional(),
+      platforms: z.array(z.enum(["windows", "linux", "darwin"])).optional(),
+      alert: z.boolean().optional(),
+    },
+    async ({ rule_id, path, recursive, exclude, platforms, alert }) => {
+      try {
+        return jsonResult(
+          await client.put(`/fim/${rule_id}`, {
+            path,
+            recursive: recursive ?? false,
+            exclude: exclude ?? [],
+            platforms: platforms ?? [],
+            alert: alert ?? true,
+          }),
+        );
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.tool("roster_delete_fim_rule", "Löscht eine FIM-Regel aus einer Richtlinie.", { rule_id: z.string() }, async ({ rule_id }) => {
+    try {
+      return jsonResult(await client.delete(`/fim/${rule_id}`));
+    } catch (err) {
+      return errorResult(err);
+    }
+  });
+
+  server.tool(
+    "roster_set_policy_security",
+    "Setzt den Bereich 'Sicherheitsüberwachung' einer Richtlinie: FIM-Intervall (Minuten, 5–1440 – Pflicht, damit FIM-Regeln überhaupt laufen), Anmeldungen überwachen, Rootkit-Prüfung, Systemzustand überwachen, Compliance-Baseline.",
+    {
+      policy_id: z.string(),
+      fim_interval_min: z.number().int().min(5).max(1440),
+      fim_whodata: z.boolean().optional().describe("Linux: auditd-gestützt erfassen, wer/welcher Prozess die Änderung machte"),
+      auth_monitor: z.boolean().optional(),
+      rootcheck: z.boolean().optional(),
+      state_monitor: z.boolean().optional(),
+      compliance_enabled: z.boolean().optional(),
+      compliance_profile: z.enum(["server", "workstation"]).optional(),
+      compliance_interval_h: z.number().int().min(1).max(168).optional(),
+    },
+    async ({
+      policy_id,
+      fim_interval_min,
+      fim_whodata,
+      auth_monitor,
+      rootcheck,
+      state_monitor,
+      compliance_enabled,
+      compliance_profile,
+      compliance_interval_h,
+    }) => {
+      try {
+        return jsonResult(
+          await client.put(`/policies/${policy_id}/security`, {
+            fim_interval_min,
+            fim_whodata: fim_whodata ?? false,
+            auth_monitor: auth_monitor ?? false,
+            rootcheck: rootcheck ?? false,
+            state_monitor: state_monitor ?? false,
+            compliance_enabled: compliance_enabled ?? false,
+            compliance_profile: compliance_profile ?? "server",
+            compliance_interval_h: compliance_interval_h ?? 24,
+            compliance_disabled: [],
+          }),
+        );
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
 }
