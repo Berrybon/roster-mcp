@@ -1,0 +1,30 @@
+{
+  "name": "roster-mcp",
+  "version": "0.1.0",
+  "description": "MCP-Server für Roster RMM (https://github.com/boonkerz/roster) – Geräte, Richtlinien, Patches, Security und sichere Geräte-Aktionen per Model Context Protocol.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "roster-mcp": "./dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "dev": "tsc -p tsconfig.json --watch",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.2",
+    "typescript": "^5.6.3"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
