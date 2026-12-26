@@ -349,43 +349,46 @@ export function registerPolicyTools(server: McpServer, client: RosterClient) {
 
   server.tool(
     "roster_set_policy_security",
-    "Setzt den Bereich 'Sicherheitsüberwachung' einer Richtlinie: FIM-Intervall (Minuten, 5–1440 – Pflicht, damit FIM-Regeln überhaupt laufen), Anmeldungen überwachen, Rootkit-Prüfung, Systemzustand überwachen, Compliance-Baseline.",
+    "Ändert den Bereich 'Sicherheitsüberwachung' einer Richtlinie: FIM-Intervall (Minuten, 5–1440 – Pflicht, damit FIM-Regeln überhaupt laufen), Anmeldungen überwachen, Rootkit-Prüfung samt Ausnahmeliste, Systemzustand überwachen, Compliance-Baseline. Nicht angegebene Felder behalten ihren aktuellen Wert (auch deaktivierte Compliance-Regeln); die Ausnahmeliste wird, wenn angegeben, vollständig ersetzt.",
     {
       policy_id: z.string(),
-      fim_interval_min: z.number().int().min(5).max(1440),
+      fim_interval_min: z.number().int().min(5).max(1440).optional().describe("Standard: aktueller Wert der Richtlinie"),
       fim_whodata: z.boolean().optional().describe("Linux: auditd-gestützt erfassen, wer/welcher Prozess die Änderung machte"),
       auth_monitor: z.boolean().optional(),
       rootcheck: z.boolean().optional(),
+      rootcheck_ignore: z
+        .array(z.string())
+        .optional()
+        .describe(
+          "Rootkit-Prüfung: Glob-Muster gegen den Fund-Namen (z. B. Interface-Namen wie 'fwln*', 'fwpr*'), deren Funde ausgenommen werden. Ersetzt die bisherige Liste; leeres Array leert sie.",
+        ),
       state_monitor: z.boolean().optional(),
       compliance_enabled: z.boolean().optional(),
       compliance_profile: z.enum(["server", "workstation"]).optional(),
       compliance_interval_h: z.number().int().min(1).max(168).optional(),
     },
-    async ({
-      policy_id,
-      fim_interval_min,
-      fim_whodata,
-      auth_monitor,
-      rootcheck,
-      state_monitor,
-      compliance_enabled,
-      compliance_profile,
-      compliance_interval_h,
-    }) => {
+    async ({ policy_id, ...changes }) => {
       try {
-        return jsonResult(
-          await client.put(`/policies/${policy_id}/security`, {
-            fim_interval_min,
-            fim_whodata: fim_whodata ?? false,
-            auth_monitor: auth_monitor ?? false,
-            rootcheck: rootcheck ?? false,
-            state_monitor: state_monitor ?? false,
-            compliance_enabled: compliance_enabled ?? false,
-            compliance_profile: compliance_profile ?? "server",
-            compliance_interval_h: compliance_interval_h ?? 24,
-            compliance_disabled: [],
-          }),
-        );
+        // Die API ersetzt den ganzen Block; deshalb zuerst den aktuellen Stand lesen und
+        // nur die übergebenen Felder überschreiben, statt nicht genannte Schalter zurückzusetzen.
+        const policies = (await client.get("/policies")) as Array<{ id: string; security?: Record<string, unknown> }>;
+        const policy = policies.find((p) => p.id === policy_id);
+        if (!policy) {
+          throw new Error(`Richtlinie ${policy_id} nicht gefunden`);
+        }
+        const current = policy.security ?? {};
+        const merged: Record<string, unknown> = { ...current };
+        for (const [key, value] of Object.entries(changes)) {
+          if (value !== undefined) {
+            merged[key] = value;
+          }
+        }
+        merged.compliance_disabled = merged.compliance_disabled ?? [];
+        merged.rootcheck_ignore = merged.rootcheck_ignore ?? [];
+        if (merged.fim_interval_min === undefined) {
+          throw new Error("fim_interval_min fehlt und die Richtlinie hat noch keinen Wert");
+        }
+        return jsonResult(await client.put(`/policies/${policy_id}/security`, merged));
       } catch (err) {
         return errorResult(err);
       }
