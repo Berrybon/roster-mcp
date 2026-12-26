@@ -109,7 +109,7 @@ export function registerPatchTools(server: McpServer, client: RosterClient) {
     }
   });
 
-  server.tool("roster_software_packages_devices", "Geräte, auf denen ein bestimmtes Software-Paket installiert ist.", { query: z.record(z.string()).optional() }, async ({ query }) => {
+  server.tool("roster_software_packages_devices", "Geräte, auf denen ein bestimmtes Software-Paket installiert ist.", { query: z.record(z.string(), z.string()).optional() }, async ({ query }) => {
     try {
       return jsonResult(await client.get("/packages/devices", query));
     } catch (err) {

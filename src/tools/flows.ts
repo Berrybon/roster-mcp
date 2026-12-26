@@ -47,8 +47,8 @@ export function registerFlowTools(server: McpServer, client: RosterClient) {
       flow_id: z.string().optional().describe("leer = neuer Ablauf"),
       name: z.string(),
       description: z.string().optional(),
-      graph: z.record(z.any()).describe("Flow-Graph gemäß Rosters roster-flow-1-Schema"),
-      params: z.array(z.record(z.any())).optional(),
+      graph: z.record(z.string(), z.any()).describe("Flow-Graph gemäß Rosters roster-flow-1-Schema"),
+      params: z.array(z.record(z.string(), z.any())).optional(),
     },
     async ({ flow_id, name, description, graph, params }) => {
       try {
@@ -80,7 +80,7 @@ export function registerFlowTools(server: McpServer, client: RosterClient) {
   server.tool(
     "roster_start_flow_run",
     "Startet einen Ablauf-Lauf auf einem Zielgerät (Vorschau/Test).",
-    { flow_id: z.string(), device_id: z.string(), params: z.record(z.string()).optional() },
+    { flow_id: z.string(), device_id: z.string(), params: z.record(z.string(), z.string()).optional() },
     async ({ flow_id, device_id, params }) => {
       try {
         return jsonResult(await client.post(`/flows/${flow_id}/runs`, { device_id, params: params ?? {} }));

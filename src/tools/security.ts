@@ -16,7 +16,7 @@ export function registerSecurityTools(server: McpServer, client: RosterClient) {
   server.tool(
     "roster_list_security_incidents",
     "Listet Security-Vorfälle flottenweit auf (optional nach Status/Art filterbar über query).",
-    { query: z.record(z.string()).optional().describe("z. B. {status: 'open'}") },
+    { query: z.record(z.string(), z.string()).optional().describe("z. B. {status: 'open'}") },
     async ({ query }) => {
       try {
         return jsonResult(await client.get("/security/incidents", query));

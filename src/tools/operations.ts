@@ -145,7 +145,7 @@ export function registerOperationsTools(server: McpServer, client: RosterClient)
   server.tool(
     "roster_audit_log",
     "Liest das Audit-Log (wer hat wann was geändert).",
-    { query: z.record(z.string()).optional().describe("optionale Filter, z. B. {user: 'dennis'}") },
+    { query: z.record(z.string(), z.string()).optional().describe("optionale Filter, z. B. {user: 'dennis'}") },
     async ({ query }) => {
       try {
         return jsonResult(await client.get("/audit", query));
